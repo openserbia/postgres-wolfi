@@ -16,9 +16,9 @@ rewrites this page from that file.
 ```mermaid
 xychart-beta
     title "PostgreSQL 18 amd64 packages"
-    x-axis ["11-15", "11-16", "11-23", "11-30"]
-    y-axis "packages" 59 --> 61
-    line [60, 60, 60, 60]
+    x-axis ["11-15", "11-16", "11-23", "11-30", "12-15"]
+    y-axis "packages" 58 --> 61
+    line [60, 60, 60, 60, 59]
 ```
 
 ## Recent publishes
@@ -28,6 +28,7 @@ version of the `postgresql-<major>` package on amd64.
 
 | Date | Run | Major | amd64 | arm64 | PostgreSQL |
 |------|-----|-------|-------|-------|------------|
+| 2026-12-15 | [49439258556](https://github.com/openserbia/postgres-wolfi/actions/runs/49439258556) | 18 | 59 | 59 | 18.7-r3 |
 | 2026-11-30 | [46491572139](https://github.com/openserbia/postgres-wolfi/actions/runs/46491572139) | 18 | 60 | 60 | 18.7-r1 |
 | 2026-11-23 | [45233934911](https://github.com/openserbia/postgres-wolfi/actions/runs/45233934911) | 18 | 60 | 60 | 18.7-r0 |
 | 2026-11-16 | [43899049766](https://github.com/openserbia/postgres-wolfi/actions/runs/43899049766) | 18 | 60 | 60 | 18.7-r0 |
