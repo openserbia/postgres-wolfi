@@ -5,12 +5,12 @@ version: '3'
 
 vars:
   IMAGE: ghcr.io/openserbia/postgres-wolfi
-  # Default major; override per invocation, e.g. `task ci PG_MAJOR=19` once Wolfi ships it.
+  # Default major; override per invocation, e.g. `task ci PG_MAJOR=18`.
   # CI drives one major per matrix leg this way.
-  PG_MAJOR: '18'
+  PG_MAJOR: '19'
   # Image ref that scan/sbom/smoke operate on. Defaults to the locally-built
   # :PG_MAJOR-latest; CI overrides it per arch leg, e.g.
-  # `task scan sbom smoke REF=$IMAGE:18-arm64`.
+  # `task scan sbom smoke REF=$IMAGE:19-arm64`.
   REF: '{{.IMAGE}}:{{.PG_MAJOR}}-latest'
 
 tasks:

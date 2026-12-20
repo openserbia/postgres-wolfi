@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 This project does **not** use Semantic Versioning. The image **digest** is the
 canonical — and only — identity of a release: each dated entry below corresponds
 to the `ghcr.io/openserbia/postgres-wolfi` image published on that date for each
-supported major `NN` ∈ 16, 17, 18, and records its `@sha256:…` digest. `:NN-latest`
+supported major `NN` ∈ 18, 19, and records its `@sha256:…` digest. `:NN-latest`
 is a rolling channel, not a version, and there is no `:NN-YYYYMMDD` image tag; see
 [`docs/releasing.md`](docs/releasing.md). Most builds are routine weekly rebuilds
 and are not given a dedicated entry — entries here mark snapshots worth calling
@@ -23,8 +23,16 @@ subsection and, where applicable, in a GitHub Security Advisory (see
 
 ## [Unreleased]
 
+### Added
+
+- PostgreSQL 19 line (`:19-latest`, `linux/amd64` + `linux/arm64`). Wolfi now
+  publishes a complete `postgresql-19`, `-client`, and `-contrib` package set,
+  so `19` is built, Trivy-scanned, smoke-tested, signed, and SBOM-attested
+  alongside `18`.
+
 ### Changed
 
+- Default `PG_MAJOR` in `Dockerfile` and `Taskfile.yml` is now `19` (was `18`).
 - A push to `main` no longer releases. The build workflow still builds, scans
   and smoke-tests every leg on push, but it pushes, signs and publishes
   `:NN-latest` only on the weekly schedule or a manual dispatch.

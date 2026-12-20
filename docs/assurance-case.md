@@ -28,7 +28,7 @@ states plainly where it does not.
 
 **Argument.** The image starts from `cgr.dev/chainguard/wolfi-base` and installs
 a deliberately small package set — `postgresql-${PG_MAJOR}` (the major is a build
-arg; CI builds 18), its `-client` and `-contrib`, plus `gosu`, `tzdata`,
+arg; CI builds 18/19), its `-client` and `-contrib`, plus `gosu`, `tzdata`,
 `bash` and `xz`. LLVM (pulled in only for the optional JIT provider, over half
 the original image) is purged in the same layer, files and package records
 alike, so it is neither shipped nor listed. Critically there is **no `perl`**:
@@ -53,7 +53,7 @@ drift; this one does not, because CI rebuilds from scratch **weekly** (Monday
 06:17 UTC), plus on manual dispatch. (A push to `main` builds and tests but
 does not publish.) Each rebuild
 re-pulls the current Wolfi packages, so daily upstream fixes reach each
-`:NN-latest` line (18) within at most a week, and CRITICALs are handled
+`:NN-latest` line (18/19) within at most a week, and CRITICALs are handled
 out of band per the security policy.
 
 **Evidence.**
@@ -107,7 +107,7 @@ retrievable and verifiable after the fact — not just an ephemeral CI log.
   ```bash
   # the SBOM is attested to each platform image, not to the multi-arch list:
   # resolve the digest for your platform first
-  DIGEST=$(docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:18-latest --raw \
+  DIGEST=$(docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:19-latest --raw \
     | jq -r '.manifests[] | select(.platform.architecture == "amd64") | .digest')
   cosign verify-attestation "ghcr.io/openserbia/postgres-wolfi@$DIGEST" \
     --type cyclonedx \

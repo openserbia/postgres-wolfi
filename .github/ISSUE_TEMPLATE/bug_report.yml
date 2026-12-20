@@ -17,8 +17,8 @@ body:
       description: >-
         The image you ran. The digest is preferred and is the only thing that
         identifies an exact build — :NN-latest rolls. Get it with:
-        docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:18-latest --format '{{.Manifest.Digest}}'
-      placeholder: sha256:… (or 18-latest)
+        docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:19-latest --format '{{.Manifest.Digest}}'
+      placeholder: sha256:… (or 19-latest)
     validations:
       required: true
   - type: textarea

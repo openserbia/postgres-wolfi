@@ -22,9 +22,8 @@ scans and smoke-tests every leg, then stops: it pushes no image, signs nothing,
 and leaves `:NN-latest` where it was. To ship a change before Monday, run the
 workflow by hand (`gh workflow run build`).
 
-The workflow fans out as a **matrix over the supported majors** (`NN` ∈ 18 —
-add 19 once Wolfi ships `postgresql-19`; 16 and 17 were retired on
-2026-11-15, see `SECURITY.md`) **× arches** (`amd64`, `arm64`),
+The workflow fans out as a **matrix over the supported majors** (`NN` ∈ 18, 19;
+16 and 17 were retired on 2026-11-15, see `SECURITY.md`) **× arches** (`amd64`, `arm64`),
 one leg per `(major, arch)`. Each leg runs **natively** on a self-hosted runner of
 its architecture (routed by GitHub's built-in `X64` / `ARM64` labels). For a leg,
 a successful run:
@@ -96,18 +95,18 @@ It does **not** build or push anything.
    resolve the current one:
 
    ```bash
-   docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:18-latest \
+   docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:19-latest \
      --format '{{.Manifest.Digest}}'
    ```
 
-   Do this **before** the next build publishes, or `:18-latest` will already have
+   Do this **before** the next build publishes, or `:19-latest` will already have
    moved — the digest is the only handle, so capture it deliberately.
 
 2. Update `CHANGELOG.md`: move the relevant `[Unreleased]` notes into a dated
    entry (`## [YYYY-MM-DD]`), keeping the `Added` / `Changed` / `Fixed` /
    `Security` subsections, and **record the digest in the entry**.
 3. Draft a **GitHub Release** on a *git* tag named for the snapshot, e.g.
-   `18-YYYYMMDD` (the major prefix keeps releases on different lines distinct).
+   `19-YYYYMMDD` (the major prefix keeps releases on different lines distinct).
    This is a git tag only — the project publishes no image tag of that name. In
    the body:
    - summarize the notable changes and any security fixes,
@@ -162,7 +161,7 @@ Anyone can verify an image without trusting the registry:
    Resolve the platform digest from the list, then inspect the SBOM:
 
    ```bash
-   DIGEST=$(docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:18-latest --raw \
+   DIGEST=$(docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:19-latest --raw \
      | jq -r '.manifests[] | select(.platform.architecture == "amd64") | .digest')
    cosign verify-attestation "ghcr.io/openserbia/postgres-wolfi@$DIGEST" \
      --type cyclonedx \

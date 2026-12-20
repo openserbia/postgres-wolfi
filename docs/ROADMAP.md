@@ -23,7 +23,7 @@ who decides or how decisions are made, it ties back to `GOVERNANCE.md`.
   if it goes red it gets fixed before anything else here is touched. Failures
   flow through the same triage as a security report (`SECURITY.md`).
 - **Track minor releases across the supported majors.** Roll each `:NN-latest`
-  (`NN` ∈ 18) forward across its own `NN.x` bugfix releases via the weekly
+  (`NN` ∈ 18, 19) forward across its own `NN.x` bugfix releases via the weekly
   build matrix; never jump major lines on any of these tags. See the tag contract
   in `README.md`.
 - **Keep pins current.** Actions are SHA-pinned and devbox tools are version-pinned;
@@ -71,13 +71,11 @@ who decides or how decisions are made, it ties back to `GOVERNANCE.md`.
 
 ## Long-term (beyond ~12 months / externally gated)
 
-- **PostgreSQL 19 line.** The weekly build is already a per-major matrix, so
-  standing up a parallel `:19-*` line is a one-line addition (`"19"` to the
-  matrix in `build.yml`) under the same immutable-snapshot + rolling-minor tag
-  contract. It is gated entirely on Wolfi shipping a `postgresql-19` package
-  (expected after upstream PG19 GA, ~autumn 2026); until then the leg would 404
-  on `apk add`, so it stays out. The other lines continue independently per their
-  support window in `SECURITY.md`.
+- **PostgreSQL 19 line — delivered.** Wolfi published a complete
+  `postgresql-19`, `-client`, and `-contrib` set, and `19` now builds and
+  publishes alongside `18` under the same `:NN-latest` + digest-pin contract.
+  Future majors remain gated on Wolfi packaging and are tracked automatically by
+  `.github/workflows/pg-major-probe.yml`.
 - **SLSA provenance.** Add SLSA build-provenance attestation on top of the
   existing keyless cosign signatures and CycloneDX SBOM attestation, tightening
   the supply-chain story tracked by OpenSSF Scorecard.
@@ -93,11 +91,11 @@ who decides or how decisions are made, it ties back to `GOVERNANCE.md`.
 
 These are explicit non-goals, recorded so they are not mistaken for "later":
 
-- A `:latest` or bare `:NN` floating tag (e.g. bare `:18`) — see the tag
+- A `:latest` or bare `:NN` floating tag (e.g. bare `:19`) — see the tag
   rationale in `README.md`.
 - Hardening of PostgreSQL *configuration* (`postgresql.conf`, `pg_hba.conf`, TLS,
   roles) — that is the operator's job, per the security model in `SECURITY.md`.
-- Backports to any line other than the current supported one (`SECURITY.md`).
+- Backports to any line outside the current supported set (`SECURITY.md`).
 
 ---
 

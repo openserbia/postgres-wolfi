@@ -49,7 +49,7 @@ marked as such with a reason.
 
 | Criterion | Status | Justification & evidence |
 |-----------|--------|--------------------------|
-| `description_good` | Met | README opens with a clear one-paragraph description (PostgreSQL 18 on Chainguard Wolfi, perl-free, daily-patched, Trivy-gated, cosign-signed). `README.md` |
+| `description_good` | Met | README opens with a clear one-paragraph description (PostgreSQL 18/19 on Chainguard Wolfi, perl-free, daily-patched, Trivy-gated, cosign-signed). `README.md` |
 | `interact` | Met | Contribution and interaction channel documented (GitHub Issues). `CONTRIBUTING.md` "How to interact" |
 | `contribution` | Met | `CONTRIBUTING.md` documents the full workflow: devbox + Taskfile, `task ci` before PR, fork/branch, PR + checklist. |
 | `contribution_requirements` | Met | Coding standards (hadolint, ShellCheck, SHA-pinned actions, Conventional Commits), test policy, and DCO are all stated. `CONTRIBUTING.md` "Coding standards" + "Test policy" + "DCO" |
@@ -69,7 +69,7 @@ marked as such with a reason.
 |-----------|--------|--------------------------|
 | `version_unique` | Met | Each release is uniquely identified by its image digest (`sha256:…`), which is content-addressed and therefore unique by construction — no two distinct builds can share one. It is also what cosign signs and what the SBOM is attested to, so the identifier carries its own proof. `docs/releasing.md` "Version uniqueness" |
 | `version_semver` | N/A | Project deliberately does **not** use SemVer; releases are identified by image digest, with `:NN-latest` as a per-major channel. This is an allowed alternative (unique, documented versioning). `CHANGELOG.md` (explicit "does not use Semantic Versioning"); `docs/releasing.md` |
-| `version_tags` | Met | Marked releases are cut as **git tags** (`18-YYYYMMDD`) carrying a GitHub Release that records the full pull-by-digest ref and links the CHANGELOG entry. Registry-side, `:NN-latest` is a channel and the digest is the release identifier. `docs/releasing.md` "Cutting a marked release" |
+| `version_tags` | Met | Marked releases are cut as **git tags** (`19-YYYYMMDD`) carrying a GitHub Release that records the full pull-by-digest ref and links the CHANGELOG entry. Registry-side, `:NN-latest` is a channel and the digest is the release identifier. `docs/releasing.md` "Cutting a marked release" |
 | `release_notes` | Met | `CHANGELOG.md` (Keep a Changelog format) records notable snapshots; marked GitHub Releases summarize changes + digest + link the CHANGELOG entry. `docs/releasing.md` |
 | `release_notes_vulns` | Met | Security-relevant changes go under a `Security` subsection in `CHANGELOG.md` and (where applicable) a GitHub Security Advisory. `SECURITY.md`; `docs/releasing.md` "Security-relevant releases" |
 
@@ -189,7 +189,7 @@ on top of passing. **One MUST is currently unmet — see `code_of_conduct`.**
 | `two_person_review` | **Unmet at the "all changes" level (SHOULD)** | Solo maintainer: **external PRs** are always reviewed by the maintainer (author ≠ reviewer, so the goal holds for those); the **maintainer's own changes** may self-merge after green CI because no second reviewer exists. CODEOWNERS routes review; CI gating is the compensating control. Stated honestly. `GOVERNANCE.md` "Code review model"; `.github/CODEOWNERS` |
 | `static_analysis_common_vulnerabilities` (silver) | Met | Trivy (CVE scan, CRITICAL gate) + OpenSSF Scorecard (supply-chain). `Taskfile.yml`; `.github/workflows/scorecard.yml` |
 | `hardened_site` / `sites_https` | Met | Project "sites" are GitHub + GHCR, both HTTPS/TLS only and outside this project's control to weaken. `README.md` (GHCR pull/verify over TLS) |
-| `installation_common` | Met | Standard install path: `docker pull ghcr.io/openserbia/postgres-wolfi:18-latest`. `README.md` "Image" |
+| `installation_common` | Met | Standard install path: `docker pull ghcr.io/openserbia/postgres-wolfi:19-latest`. `README.md` "Image" |
 | `interfaces_current_tls` | Met | All network interfaces used for delivery/verification (GHCR, Sigstore, GitHub) use current TLS; the project operates no legacy-TLS endpoint. `README.md`; `docs/releasing.md` |
 | `crypto_weaknesses` (silver) | N/A | No own crypto; delegated signing uses current Sigstore primitives. `docs/assurance-case.md` sub-claim 5 |
 | `vulnerabilities_critical_fixed` (silver) | Met | Trivy CRITICAL gate blocks publication; CRITICALs expedited off-cadence. `Taskfile.yml`; `SECURITY.md` |
@@ -255,7 +255,7 @@ coverage tooling is in place.
       links to that filter, so it should return results.
 - [ ] **Optionally enable GitHub Discussions** (currently off; `docs/ROADMAP.md`
       and `CONTRIBUTING.md` reference it as "when enabled").
-- [ ] **Cut a tagged GitHub Release** on a git tag (`18-YYYYMMDD`) recording the
+- [ ] **Cut a tagged GitHub Release** on a git tag (`19-YYYYMMDD`) recording the
       pull-by-digest ref + linked CHANGELOG entry, to strengthen
       `release_notes` / `version_unique`. `docs/releasing.md`
 - [ ] **Recruit a second independent contributor + reviewer** to unlock the gold

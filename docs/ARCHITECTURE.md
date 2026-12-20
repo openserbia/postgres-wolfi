@@ -38,8 +38,8 @@ can/cannot-expect contract.
 ## Image composition
 
 `FROM cgr.dev/chainguard/wolfi-base`, then a single `apk add` layer. The major
-is selected by a **`PG_MAJOR` build arg** (default `18`); the CI matrix builds
-one image per supported major (currently `18`), so the table below is written
+is selected by a **`PG_MAJOR` build arg** (default `19`); the CI matrix builds
+one image per supported major (currently `18`, `19`), so the table below is written
 in terms of `${PG_MAJOR}`:
 
 | Package                       | Why                                                        |
@@ -116,7 +116,7 @@ GitHub Actions, triggered **weekly (Monday 06:17 UTC)**, **manually
 (workflow_dispatch)**, and **on push to `main`**. Only the first two release: a
 push runs build, scan, SBOM and smoke, and skips push, sign, attest and the
 manifest list. The build fans out as a **matrix over the
-supported majors (currently `18`) × arches (`amd64`, `arm64`)** —
+supported majors (currently `18`, `19`) × arches (`amd64`, `arm64`)** —
 `fail-fast: false`, so one leg failing never aborts the others. Each leg builds
 **natively** on a self-hosted runner of its architecture — routed by GitHub's
 built-in `X64` / `ARM64` labels — so no QEMU is involved and the smoke test
@@ -195,8 +195,8 @@ the image digest the weekly build published for that commit.
 git checkout <commit>
 devbox shell
 docker build --pull --provenance=false --sbom=false \
-  --build-arg PG_MAJOR=18 -t local:18 .
-devbox run -- task scan sbom smoke REF=local:18 PG_MAJOR=18
+  --build-arg PG_MAJOR=19 -t local:19 .
+devbox run -- task scan sbom smoke REF=local:19 PG_MAJOR=19
 ```
 
 Pinned, so the recipe itself does not drift:
@@ -241,7 +241,7 @@ tag with the `cosign verify` command in `README.md`.
 
 Published under `ghcr.io/openserbia/postgres-wolfi`:
 
-Each supported major (`NN` ∈ 18) publishes exactly one public tag:
+Each supported major (`NN` ∈ 18, 19) publishes exactly one public tag:
 
 | Reference       | Meaning                                                            |
 |-----------------|-------------------------------------------------------------------|
@@ -250,7 +250,7 @@ Each supported major (`NN` ∈ 18) publishes exactly one public tag:
 
 There is intentionally **no `:latest`** and **no bare `:NN`**. A database must
 not be pulled by an unbounded floating tag: `:latest` could silently cross a
-major version, and a bare `:18` invites surprise jumps. `:NN-latest` is bounded
+major version, and a bare `:19` invites surprise jumps. `:NN-latest` is bounded
 to that `NN.x` line for "track the current series".
 
 There is deliberately **no dated `:NN-YYYYMMDD` tag**. Pinning is done by digest.

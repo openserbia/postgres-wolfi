@@ -7,7 +7,7 @@
 #
 # Standing up a new `:NN-*` line is gated entirely on Wolfi publishing a
 # `postgresql-NN` apk — until it exists, `apk add postgresql-NN` 404s and the
-# matrix leg is perma-red (see docs/ROADMAP.md, "PostgreSQL 19 line").
+# matrix leg is perma-red.
 #
 # Env:
 #   GH_TOKEN           required to file the issue (not needed for a dry run)
@@ -99,9 +99,11 @@ The supported-majors list is also written out in prose in several places:
 
 ### Decide the support window first
 
-This repo carries three majors while upstream supports five. Adding a major
-either widens that window or means dropping the oldest; \`SECURITY.md\` is where
-that policy lives. Settle it before the bump rather than during.
+Check whether the oldest major currently in the matrix is still receiving
+security fixes in public Wolfi (Wolfi moves older majors to Chainguard's paid
+enterprise repo over time). Adding a major either widens the active window or
+retires an older line; \`SECURITY.md\` is where that policy lives. Settle it
+before the bump rather than during.
 EOF
 )
 

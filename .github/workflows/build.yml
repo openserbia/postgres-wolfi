@@ -18,7 +18,7 @@ on:
     # that pulls fresh Wolfi security patches) and manual runs ALWAYS build,
     # regardless of what changed. Everything below is doc/meta that cannot alter
     # the produced image or its scan/smoke gates, so a commit touching only these
-    # skips the 6-leg matrix.
+    # skips the build matrix.
     paths-ignore:
       - '**/*.md'          # README, CHANGELOG, CONTRIBUTING, SECURITY, docs/*.md, …
       - 'docs/**'          # non-md docs assets
@@ -48,7 +48,7 @@ env:
 # actions.
 #
 # Multi-version × multi-arch:
-#   - `build`    fans out over the supported majors (18) × arches (amd64/arm64). Each leg
+#   - `build`    fans out over the supported majors (18, 19) × arches (amd64/arm64). Each leg
 #                builds NATIVELY on a self-hosted runner of its arch — routed by
 #                GitHub's built-in `X64` / `ARM64` labels — scans + smokes on that
 #                real hardware, then pushes a per-arch tag and signs/attests it by
@@ -79,12 +79,11 @@ jobs:
     strategy:
       fail-fast: false             # one major/arch failing must not abort the others
       matrix:
-        # Add "19" the day Wolfi publishes postgresql-19 (PG19 GA ~autumn 2026);
-        # until then `apk add postgresql-19` 404s, so it stays out to avoid a
-        # perma-red leg. 16 and 17 were retired on 2026-11-15: Wolfi moved them
-        # to Chainguard's paid enterprise repo on 2026-06-08, so the public
+        # 16 and 17 were retired on 2026-11-15: Wolfi moved them to
+        # Chainguard's paid enterprise repo on 2026-06-08, so the public
         # packages are frozen and will not receive security fixes.
-        pg: ["18"]
+        # Add the next major once pg-major-probe reports it installable in Wolfi.
+        pg: ["18", "19"]
         arch: ["amd64", "arm64"]
         include:
           # Route each arch to a matching self-hosted runner via GitHub's
@@ -289,7 +288,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pg: ["18"]
+        pg: ["18", "19"]
     env:
       PG_MAJOR: ${{ matrix.pg }}
     steps:

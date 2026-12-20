@@ -5,14 +5,15 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/openserbia/postgres-wolfi/badge)](https://scorecard.dev/viewer/?uri=github.com/openserbia/postgres-wolfi)
 [![trivy](https://img.shields.io/badge/trivy-CRITICAL%20gate-blue?logo=trivy&logoColor=white)](SECURITY.md#what-you-can-and-cannot-expect-security-model)
 [![cosign signed](https://img.shields.io/badge/cosign-signed-blueviolet?logo=sigstore&logoColor=white)](#verify-the-signature)
+[![19 amd64](https://ghcr-badge.egpl.dev/openserbia/postgres-wolfi/size?tag=19-latest&label=19%20amd64&color=blue)](https://github.com/openserbia/postgres-wolfi/pkgs/container/postgres-wolfi)
 [![18 amd64](https://ghcr-badge.egpl.dev/openserbia/postgres-wolfi/size?tag=18-latest&label=18%20amd64&color=blue)](https://github.com/openserbia/postgres-wolfi/pkgs/container/postgres-wolfi)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 <!-- TODO: register at bestpractices.dev, then replace PROJECT_ID and uncomment -->
 <!-- [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/PROJECT_ID/badge)](https://www.bestpractices.dev/projects/PROJECT_ID) -->
 
-A self-built **PostgreSQL 18** container image on [Chainguard Wolfi](https://github.com/wolfi-dev)
+A self-built **PostgreSQL 18 / 19** container image on [Chainguard Wolfi](https://github.com/wolfi-dev)
 (glibc, **no `perl`**, daily-patched packages). Built to escape the unfixable
-Debian `perl` CRITs in the official `postgres:18` image while staying free
+Debian `perl` CRITs in the official `postgres` image while staying free
 (no Chainguard subscription) and self-owned. Rebuilt weekly, Trivy-gated on
 CRITICAL, cosign-signed, with a CycloneDX SBOM.
 
@@ -20,14 +21,14 @@ CRITICAL, cosign-signed, with a CycloneDX SBOM.
 
 `ghcr.io/openserbia/postgres-wolfi`
 
-Each supported major publishes exactly one tag (`NN` ∈ `18`):
+Each supported major publishes exactly one tag (`NN` ∈ `18`, `19`):
 
 | Reference        | Meaning                                                                                                          |
 |------------------|------------------------------------------------------------------------------------------------------------------|
 | `:NN-latest`     | Rolling — newest build of the **NN.x** line (only ever moves across *minor* bugfix releases, never a major jump) |
 | `@sha256:…`      | Immutable — pin / rollback to an exact build                                                                      |
 
-Each major line moves independently; a new major gets its own `:NN-latest`.
+So `:19-latest` and `:18-latest` track each line independently.
 There is intentionally **no `:latest`** and **no bare `:NN`** — a database must
 never be pulled by an unbounded floating tag.
 
@@ -36,7 +37,7 @@ of a build — it is what cosign signs and what the SBOM is attested to — so a
 would only ever be a second, weaker name for it. Resolve the current digest with:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:18-latest \
+docker buildx imagetools inspect ghcr.io/openserbia/postgres-wolfi:19-latest \
   --format '{{.Manifest.Digest}}'
 ```
 
@@ -51,8 +52,8 @@ fixes. Their last builds carry dozens of HIGH PostgreSQL CVEs that only the
 next upstream minor release fixes.
 
 The tags stay in the registry so existing deployments keep pulling, but they
-are **no longer rebuilt** and will never be patched. Move to `:18-latest`
-(a major upgrade: `pg_upgrade` or dump/restore).
+are **no longer rebuilt** and will never be patched. Move to `:18-latest` or
+`:19-latest` (a major upgrade: `pg_upgrade` or dump/restore).
 
 Every tag is a **multi-arch manifest list** (`linux/amd64` + `linux/arm64`),
 each architecture built and smoke-tested natively; `docker pull` resolves to your
@@ -70,12 +71,12 @@ per major, one point per rebuild, and a table of both arches. A point is
 added after each rebuild that passes the scan.
 
 ```bash
-docker pull ghcr.io/openserbia/postgres-wolfi:18-latest
+docker pull ghcr.io/openserbia/postgres-wolfi:19-latest
 ```
 
 ## Runtime
 
-- **PostgreSQL 18.x**, postmaster runs
+- **PostgreSQL 18.x / 19.x** (whichever tag line you pull), postmaster runs
   **non-root** as user `postgres` (**uid:gid `70:70`**).
   The entrypoint starts as root, fixes `$PGDATA` ownership, then `gosu`-drops to `postgres`.
 - Drop-in env contract with the official image (`POSTGRES_PASSWORD`, `POSTGRES_USER`,
@@ -93,7 +94,7 @@ Every pushed image is signed, so this works for any `:NN-latest` tag — and,
 preferably, for the `@sha256:…` digest you actually deploy:
 
 ```bash
-cosign verify ghcr.io/openserbia/postgres-wolfi:18-latest \
+cosign verify ghcr.io/openserbia/postgres-wolfi:19-latest \
   --certificate-identity-regexp 'https://github.com/openserbia/postgres-wolfi/.github/workflows/build.yml@.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
