@@ -54,18 +54,25 @@ in terms of `${PG_MAJOR}`:
 | `xz`                          | `xzcat` for `*.sql.xz` init scripts (entrypoint contract) |
 
 **No JIT, no LLVM, slimmed ICU, no build tools.** `postgresql-${PG_MAJOR}-base`
-hard-depends on `libLLVM` (~160 MB, over half of the unslimmed image) solely for
-the optional `llvmjit.so` JIT provider. The same `RUN` that installs the
-packages deletes `llvmjit*`, the JIT bitcode, and `pgxs` (extension build
-headers), then runs `scripts/apk-purge.sh libLLVM ecpg-${PG_MAJOR}`. That helper
-removes those packages plus every dependency they alone needed (`libffi`, the
-older `libxml2`): their files and their records in the apk database, so the SBOM
-and Trivy describe exactly what is on disk. It fails the build if any remaining
-ELF then has an unresolved library. With the provider absent, PostgreSQL reports
+hard-depends on `libLLVM` (~150 MB installed, ~53 MiB to download, over half of
+the unslimmed image) solely for the optional `llvmjit.so` JIT provider. Before
+the install, `scripts/no-jit-stub.sh` registers an empty, locally generated
+package that provides exactly the `libLLVM` sonames `postgresql-${PG_MAJOR}-base`
+asks for, so apk never downloads `libLLVM` (or `libffi` and the older `libxml2`
+it drags in). The stub is installed on its own with `--allow-untrusted`; every
+real package is still signature-checked. The same `RUN` deletes `llvmjit*`, the
+JIT bitcode, and `pgxs` (extension build headers), then runs
+`scripts/apk-purge.sh` on the stub and `ecpg-${PG_MAJOR}` (and on `libLLVM`,
+should it ever be installed anyway). That helper removes those packages plus
+every dependency they alone needed: their files, their records in the apk
+database and their `/etc/apk/world` entries, so the SBOM and Trivy describe
+exactly what is on disk. It fails the build if any remaining ELF then has an
+unresolved library. With the provider absent, PostgreSQL reports
 `pg_jit_available() = false` and runs every query interpreted, as with
 `jit = off`. `test/smoke.sh` asserts that, including a query forced through the
-JIT path. In the same layer, `scripts/icu-slim.sh` uses a temporary virtual
-install of `icu` (`icupkg`) to strip sections PostgreSQL never reads (currency,
+JIT path, and fails if `libLLVM` or the stub is present. In the same layer,
+`scripts/icu-slim.sh` uses the `icu` tools package (`icupkg`, removed again) to
+strip sections PostgreSQL never reads (currency,
 zone, region, language, and unit display names; RBNF; break iterators;
 transliterators; legacy `.cnv` codepages) from Wolfi's ICU data archive while
 keeping all 178 ICU collations intact (~33.6 MB → ~7.7 MB); `test/smoke.sh`
@@ -212,7 +219,8 @@ devbox run -- task verify REF=local:19 PG_MAJOR=19
 
 Pinned, so the recipe itself does not drift:
 
-- the `Dockerfile`, `scripts/apk-purge.sh`, and `scripts/icu-slim.sh`
+- the `Dockerfile` and its build helpers `scripts/apk-purge.sh`,
+  `scripts/apk-prefetch.sh`, `scripts/no-jit-stub.sh`, and `scripts/icu-slim.sh`
 - `docker-entrypoint.sh`, vendored at the commit recorded in
   `THIRD_PARTY_LICENSES.md`
 - tool versions in `devbox.lock`, and the hadolint binary pinned by sha256 in

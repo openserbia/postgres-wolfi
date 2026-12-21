@@ -94,6 +94,17 @@ xargs rm -f < "$FILES"
 rm -f "$FILES"
 mv "$DB.new" "$DB"
 
+# A purged target that was asked for explicitly (e.g. the no-JIT stub) must
+# leave /etc/apk/world too, or apk would try to reinstall it on the next run.
+WORLD=/etc/apk/world
+if [ -f "$WORLD" ]; then
+  awk -v targets="$*" '
+    BEGIN { n = split(targets, t, " "); for (i = 1; i <= n; i++) drop[t[i]] = 1 }
+    { name = $0; sub(/[<>=~].*/, "", name); if (!(name in drop)) print }
+  ' "$WORLD" > "$WORLD.new"
+  mv "$WORLD.new" "$WORLD"
+fi
+
 # Fail-closed guard: no surviving ELF may reference a library that is gone.
 # A missing direct dependency makes `ld.so --list` abort with "cannot open shared
 # object file"; a missing transitive one is listed as "not found". Statically

@@ -26,35 +26,41 @@ ARG PG_MAJOR=19
 # pgcrypto, uuid-ossp, + citext/hstore/pg_trgm/... headroom) — without it a
 # restore dies on the first CREATE EXTENSION.
 # xz is listed explicitly because it owns /usr/bin/xzcat, which the entrypoint
-# uses for *.sql.xz init scripts; it otherwise arrives only as an LLVM dependency
-# and would be pruned with it below.
+# uses for *.sql.xz init scripts (nothing else in the package set pulls it in).
 #
 # Size slimming (all in this single RUN so removed bytes never land in a layer):
-#   1. JIT is dropped. postgresql-NN-base hard-depends on libLLVM (~160 MB) solely
-#      for the optional llvmjit.so provider. With llvmjit.so absent, PostgreSQL
+#   1. JIT is dropped. postgresql-NN-base hard-depends on libLLVM (~150 MB
+#      installed, ~53 MiB to download) solely for the optional llvmjit.so
+#      provider. scripts/no-jit-stub.sh installs an empty local package that
+#      provides libLLVM's soname, so libLLVM is never downloaded at all; the
+#      provider and its bitcode are deleted. With llvmjit.so absent, PostgreSQL
 #      disables JIT on its own (pg_jit_available() = false) and runs interpreted.
 #   2. ecpg-NN (embedded SQL C precompiler) and pgxs (extension build system) are
 #      build-time tools unused at runtime.
-#   3. scripts/apk-purge.sh removes libLLVM, ecpg-NN, and everything only they
-#      needed from disk AND the apk DB, then verifies every surviving ELF links.
+#   3. scripts/apk-purge.sh removes the stub, ecpg-NN (and libLLVM, should it
+#      ever get installed anyway) plus everything only they needed from disk,
+#      the apk DB and /etc/apk/world, then verifies every surviving ELF links.
 #   4. scripts/icu-slim.sh strips non-PostgreSQL sections (currency/zone/region/
 #      unit/rbnf/brkitr/translit/legacy .cnv) from Wolfi's ICU data archive while
 #      keeping all 178 ICU collations intact (~33.6 MB -> ~7.7 MB), using the
 #      `icu` tools package (icupkg), deleted again in the same layer.
 #
-# Download cache: /var/cache/apk is a BuildKit cache mount, never part of the
-# image. On the persistent self-hosted runners the .apk files (libLLVM alone is
-# ~10 s to fetch) are reused across builds; --update-cache still fetches a fresh
-# APKINDEX every build, so a cached file is only reused while it is the exact
-# version (and checksum) the current index names. One cache per major with
+# Downloads: /var/cache/apk is a BuildKit cache mount, never part of the image.
+# `apk update` fetches a fresh APKINDEX every build, so a cached .apk is only
+# reused while it is the exact version (and checksum) the current index names.
+# On a cold cache scripts/apk-prefetch.sh downloads the install plan in
+# parallel (apk-tools 2 fetches one package per connection, serially); the real
+# `apk add` still verifies every package. One cache per major with
 # sharing=locked: the 18 and 19 legs build concurrently on one shared daemon.
 # DL3018 (pin apk versions) suppressed: the package set is parameterized by PG_MAJOR and Wolfi's
 # rolling repo IS the patch-delivery channel — pinning versions would freeze out security updates.
 # hadolint ignore=DL3018
 RUN --mount=type=bind,source=scripts/apk-purge.sh,target=/tmp/apk-purge.sh \
+    --mount=type=bind,source=scripts/apk-prefetch.sh,target=/tmp/apk-prefetch.sh \
+    --mount=type=bind,source=scripts/no-jit-stub.sh,target=/tmp/no-jit-stub.sh \
     --mount=type=bind,source=scripts/icu-slim.sh,target=/tmp/icu-slim.sh \
     --mount=type=cache,id=postgres-wolfi-apk-${PG_MAJOR},target=/var/cache/apk,sharing=locked \
-    apk add --update-cache --cache-dir /var/cache/apk \
+    set -- \
       postgresql-${PG_MAJOR} \
       postgresql-${PG_MAJOR}-client \
       postgresql-${PG_MAJOR}-contrib \
@@ -64,10 +70,18 @@ RUN --mount=type=bind,source=scripts/apk-purge.sh,target=/tmp/apk-purge.sh \
       bash \
       xz \
       icu \
+ && apk update --quiet --cache-dir /var/cache/apk \
+ && sh /tmp/no-jit-stub.sh "${PG_MAJOR}" /var/cache/apk \
+ && sh /tmp/apk-prefetch.sh /var/cache/apk "$@" \
+ && apk add --cache-dir /var/cache/apk "$@" \
  && sh /tmp/icu-slim.sh \
  && apk del --no-cache icu \
  && rm -rf /usr/lib/postgresql${PG_MAJOR}/llvmjit* /usr/lib/postgresql${PG_MAJOR}/bitcode /usr/lib/postgresql${PG_MAJOR}/pgxs \
- && sh /tmp/apk-purge.sh libLLVM ecpg-${PG_MAJOR} \
+ && set -- "ecpg-${PG_MAJOR}" \
+ && for p in postgres-wolfi-no-jit libLLVM; do \
+      if apk info -e "$p" >/dev/null 2>&1; then set -- "$@" "$p"; fi; \
+    done \
+ && sh /tmp/apk-purge.sh "$@" \
  && ln -s su-exec /usr/bin/gosu \
  && find /usr/lib -maxdepth 1 -type d -name 'llvm-*' -empty -delete
 

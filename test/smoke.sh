@@ -181,10 +181,11 @@ icu_ok=$(docker exec "$CID" psql -U postgres -v ON_ERROR_STOP=1 -tA \
   -c "DROP DATABASE smoke_icu;" | grep -E '^[tf]$' | tail -n 1)
 if [ "$icu_ok" != "t" ]; then echo "FAIL: ICU collation check returned '$icu_ok'"; exit 1; fi
 
-# Guard against slimming regressions (Heimdal Kerberos / ecpg creeping back in).
+# Guard against slimming regressions (Heimdal Kerberos / ecpg / LLVM creeping
+# back in, or the build-time no-JIT stub leaking into the image).
 echo "verifying purged/replaced packages stay absent..."
-if docker exec "$CID" sh -c '[ -e /usr/bin/ecpg ] || apk info -e heimdal-libs >/dev/null 2>&1 || apk info -e gosu >/dev/null 2>&1'; then
-  echo "FAIL: unexpected purged package present (ecpg, heimdal-libs, or gosu)"
+if docker exec "$CID" sh -c '[ -e /usr/bin/ecpg ] || grep -q "^postgres-wolfi-no-jit" /etc/apk/world || for p in heimdal-libs gosu libLLVM postgres-wolfi-no-jit; do apk info -e "$p" >/dev/null 2>&1 && exit 0; done; exit 1'; then
+  echo "FAIL: unexpected purged package present (ecpg, heimdal-libs, gosu, libLLVM or the no-JIT stub)"
   exit 1
 fi
 
