@@ -32,6 +32,13 @@ subsection and, where applicable, in a GitHub Security Advisory (see
 
 ### Changed
 
+- Faster CI legs. The Trivy vulnerability DB (~150 MiB download, ~30 s per
+  leg) is now kept in a shared per-host cache outside the workspace, refreshed
+  under a lock only when past its update window, and prefetched in the
+  background during `docker build`. apk packages are kept in a per-major
+  BuildKit cache mount (`--update-cache` still pulls a fresh index every
+  build, so nothing stale is installed). Scan, SBOM and smoke run in parallel
+  as the new `task verify`, and the smoke test polls readiness every 250 ms.
 - Slimmed image size (~45 MiB → ~27 MiB compressed on GHCR, ~122 MB → ~88 MB
   uncompressed) with zero PostgreSQL feature loss:
   - Installed `cyrus-sasl-mit-libs` instead of `cyrus-sasl-heimdal-libs`,

@@ -4,6 +4,7 @@ results.sarif
 .trivycache/
 .hadolint/
 *.tmp
+trivy-db.log
 
 # IDE / local tooling state
 .idea/

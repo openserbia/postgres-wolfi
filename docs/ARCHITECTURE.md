@@ -147,7 +147,7 @@ flowchart TD
 A CRITICAL finding fails the build, and so does a report that is not a Wolfi
 image with at least one OS package. A scan that recognized nothing used to
 exit 0. HIGH findings are printed and do not fail the build. The
-`ci` Taskfile target runs `lint → build → scan → sbom → smoke` locally with
+`ci` Taskfile target runs `lint → build → verify` (scan, SBOM and smoke in parallel) locally with
 **no push**, mirroring the lint workflow plus everything up to the publish step.
 
 Once all arch legs of a major succeed, a separate **`manifest` job** stitches the
@@ -207,7 +207,7 @@ git checkout <commit>
 devbox shell
 docker build --pull --provenance=false --sbom=false \
   --build-arg PG_MAJOR=19 -t local:19 .
-devbox run -- task scan sbom smoke REF=local:19 PG_MAJOR=19
+devbox run -- task verify REF=local:19 PG_MAJOR=19
 ```
 
 Pinned, so the recipe itself does not drift:
@@ -285,4 +285,5 @@ Local workflow is **devbox** (pins the toolchain) + **Taskfile** (the tasks):
 | `scan` | Trivy scan (CRITICAL gate)                                   |
 | `sbom` | generate the CycloneDX SBOM with syft                        |
 | `smoke`| boot, init scripts, SQL, restart on the same volume          |
-| `ci`   | `lint → build → scan → sbom → smoke` (no push)               |
+| `verify`| `scan`, `sbom` and `smoke` in parallel; all must pass        |
+| `ci`   | `lint → build → verify` (no push)                            |

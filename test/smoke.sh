@@ -66,7 +66,7 @@ wait_ready() {
   phase=$1
   ready=0
   echo "waiting for readiness ($phase)..."
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 240); do
     logs=$(docker logs "$CID" 2>&1 || true)
     if [ "$phase" = first ]; then
       marker=$(printf '%s\n' "$logs" | grep -c 'PostgreSQL init process complete; ready for start up.' || true)
@@ -82,7 +82,7 @@ wait_ready() {
       ready=1
       break
     fi
-    sleep 1
+    sleep 0.25
   done
   if [ "$ready" -ne 1 ]; then
     echo "FAIL: never became ready ($phase)"

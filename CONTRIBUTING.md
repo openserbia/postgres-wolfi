@@ -40,7 +40,8 @@ task build          # build :19-latest (default; PG_MAJOR=NN to switch)
 task scan           # Trivy: fail on CRITICAL or a non-Wolfi report, print HIGH
 task sbom           # generate CycloneDX SBOM
 task smoke          # boot, init scripts, SQL, restart on the same volume
-task ci             # lint -> build -> scan -> sbom -> smoke (no push)
+task verify         # scan + sbom + smoke in parallel
+task ci             # lint -> build -> verify (no push)
 ```
 
 Run `task ci` before opening a PR.

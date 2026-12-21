@@ -39,14 +39,22 @@ ARG PG_MAJOR=19
 #      needed from disk AND the apk DB, then verifies every surviving ELF links.
 #   4. scripts/icu-slim.sh strips non-PostgreSQL sections (currency/zone/region/
 #      unit/rbnf/brkitr/translit/legacy .cnv) from Wolfi's ICU data archive while
-#      keeping all 178 ICU collations intact (~33.6 MB -> ~7.7 MB), using a
-#      virtual .icu-tools install of `icu` removed in the same layer.
+#      keeping all 178 ICU collations intact (~33.6 MB -> ~7.7 MB), using the
+#      `icu` tools package (icupkg), deleted again in the same layer.
+#
+# Download cache: /var/cache/apk is a BuildKit cache mount, never part of the
+# image. On the persistent self-hosted runners the .apk files (libLLVM alone is
+# ~10 s to fetch) are reused across builds; --update-cache still fetches a fresh
+# APKINDEX every build, so a cached file is only reused while it is the exact
+# version (and checksum) the current index names. One cache per major with
+# sharing=locked: the 18 and 19 legs build concurrently on one shared daemon.
 # DL3018 (pin apk versions) suppressed: the package set is parameterized by PG_MAJOR and Wolfi's
 # rolling repo IS the patch-delivery channel — pinning versions would freeze out security updates.
 # hadolint ignore=DL3018
 RUN --mount=type=bind,source=scripts/apk-purge.sh,target=/tmp/apk-purge.sh \
     --mount=type=bind,source=scripts/icu-slim.sh,target=/tmp/icu-slim.sh \
-    apk add --no-cache \
+    --mount=type=cache,id=postgres-wolfi-apk-${PG_MAJOR},target=/var/cache/apk,sharing=locked \
+    apk add --update-cache --cache-dir /var/cache/apk \
       postgresql-${PG_MAJOR} \
       postgresql-${PG_MAJOR}-client \
       postgresql-${PG_MAJOR}-contrib \
@@ -55,9 +63,9 @@ RUN --mount=type=bind,source=scripts/apk-purge.sh,target=/tmp/apk-purge.sh \
       tzdata \
       bash \
       xz \
- && apk add --no-cache --virtual .icu-tools icu \
+      icu \
  && sh /tmp/icu-slim.sh \
- && apk del --no-cache .icu-tools \
+ && apk del --no-cache icu \
  && rm -rf /usr/lib/postgresql${PG_MAJOR}/llvmjit* /usr/lib/postgresql${PG_MAJOR}/bitcode /usr/lib/postgresql${PG_MAJOR}/pgxs \
  && sh /tmp/apk-purge.sh libLLVM ecpg-${PG_MAJOR} \
  && ln -s su-exec /usr/bin/gosu \

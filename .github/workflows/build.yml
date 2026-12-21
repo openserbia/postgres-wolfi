@@ -158,8 +158,14 @@ jobs:
       # With both off, :NN-<arch> is a single image manifest: the digest we sign is
       # the digest the list references. Signed provenance belongs in cosign, not
       # in an unsigned BuildKit blob.
+      # The Trivy DB refresh (~150 MiB when the shared copy is past its update
+      # window) runs in the background while docker builds; the scan below then
+      # finds it fresh. A failed prefetch is only a warning: the scan refreshes
+      # again under the same lock and fails closed there.
       - name: Build
         run: |
+          devbox run -- ./scripts/trivy-gate.sh --refresh-db > trivy-db.log 2>&1 &
+          db_pid=$!
           docker build \
             --pull \
             --provenance=false \
@@ -167,12 +173,17 @@ jobs:
             --build-arg PG_MAJOR="$PG_MAJOR" \
             -t "$IMAGE:$PG_MAJOR-$ARCH" \
             .
+          if ! wait "$db_pid"; then
+            cat trivy-db.log
+            echo "::warning::Trivy DB prefetch failed; the scan step retries it."
+          fi
 
-      # task scan runs scripts/trivy-gate.sh. Trivy exit 0 is not enough: the
+      # task verify runs scan, sbom and smoke in parallel; all three must pass.
+      # scan is scripts/trivy-gate.sh. Trivy exit 0 is not enough: the
       # report must be a Wolfi image with OS packages, and any CRITICAL
       # vulnerability or secret fails the leg before push. HIGH is printed.
       - name: Scan (CRITICAL gate) + SBOM + smoke
-        run: devbox run -- task scan sbom smoke PG_MAJOR="$PG_MAJOR" REF="$IMAGE:$PG_MAJOR-$ARCH"
+        run: devbox run -- task verify PG_MAJOR="$PG_MAJOR" REF="$IMAGE:$PG_MAJOR-$ARCH"
 
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

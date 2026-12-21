@@ -3,6 +3,10 @@
 # https://taskfile.dev
 version: '3'
 
+# scan, sbom and smoke run in parallel under `verify`; prefix every line with
+# the task name so the interleaved CI log stays readable.
+output: prefixed
+
 vars:
   IMAGE: ghcr.io/openserbia/postgres-wolfi
   # Default major; override per invocation, e.g. `task ci PG_MAJOR=18`.
@@ -10,7 +14,7 @@ vars:
   PG_MAJOR: '19'
   # Image ref that scan/sbom/smoke operate on. Defaults to the locally-built
   # :PG_MAJOR-latest; CI overrides it per arch leg, e.g.
-  # `task scan sbom smoke REF=$IMAGE:19-arm64`.
+  # `task verify REF=$IMAGE:19-arm64`.
   REF: '{{.IMAGE}}:{{.PG_MAJOR}}-latest'
 
 tasks:
@@ -39,14 +43,16 @@ tasks:
     cmds:
       - ./scripts/lint.sh
 
+  verify:
+    desc: scan + sbom + smoke in parallel (all three must pass)
+    deps: [scan, sbom, smoke]
+
   ci:
-    desc: lint -> build -> scan -> sbom -> smoke (no push)
+    desc: lint -> build -> verify (scan, sbom, smoke in parallel; no push)
     cmds:
       - task: lint
       - task: build
-      - task: scan
-      - task: sbom
-      - task: smoke
+      - task: verify
 
   default:
     cmds:
