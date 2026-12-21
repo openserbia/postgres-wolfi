@@ -59,11 +59,24 @@ Every tag is a **multi-arch manifest list** (`linux/amd64` + `linux/arm64`),
 each architecture built and smoke-tested natively; `docker pull` resolves to your
 platform automatically.
 
-The size badges are the compressed `linux/amd64` image on that tag. The number
-is the sum of the zstd-compressed OCI layer blobs in the published manifest,
-which is what `docker pull` transfers on amd64. `linux/arm64` is slightly
-smaller. `docker images` prints the uncompressed size, which is larger. The
-badge follows the tag and changes when the weekly rebuild does.
+### Image size
+
+Measured on the 2026-12-21 release. **Download** is the sum of the
+zstd-compressed layers in the published manifest, which is what `docker pull`
+transfers. **On disk** is what `docker images` reports after the pull.
+
+| Tag | Download, amd64 | Download, arm64 | On disk, amd64 |
+|---|---|---|---|
+| `:19-latest` | 27.1 MiB | 25.6 MiB | 84 MiB |
+| `:18-latest` | 26.8 MiB | 25.3 MiB | 83 MiB |
+| official `postgres:18` (Debian) | 160.8 MiB | | |
+| official `postgres:18-alpine` | 117.3 MiB | | |
+
+The official images were measured the same way on the same day. The size
+badges at the top track the current amd64 download size of each tag and change
+when the weekly rebuild does. Most of the saving comes from leaving out LLVM
+(JIT is off, see [Runtime](#runtime)) and from trimming ICU data that
+PostgreSQL never reads; every ICU collation still works.
 
 The [package-count charts](https://github.com/openserbia/postgres-wolfi/blob/metrics/README.md)
 track Wolfi `pkg:apk` components for each published rebuild. One amd64 chart
