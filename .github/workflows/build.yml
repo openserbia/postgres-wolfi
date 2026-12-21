@@ -212,13 +212,20 @@ jobs:
         id: push
         if: github.event_name != 'push'
         run: |
+          # The runners' docker CLI reaches the daemon through its own context /
+          # DOCKER_HOST settings, not the /var/run/docker.sock skopeo assumes
+          # (run 50768661807 failed exactly there). Export through the docker
+          # CLI instead, so skopeo never needs to talk to the daemon.
+          ARCHIVE="$RUNNER_TEMP/image-$PG_MAJOR-$ARCH.tar"
+          docker save -o "$ARCHIVE" "$IMAGE:$PG_MAJOR-$ARCH"
+          trap 'rm -f "$ARCHIVE"' EXIT
           devbox run -- skopeo --insecure-policy copy \
             --dest-authfile "$HOME/.docker/config.json" \
             --format oci \
             --dest-compress-format zstd \
             --dest-compress-level 19 \
             --dest-force-compress-format \
-            "docker-daemon:$IMAGE:$PG_MAJOR-$ARCH" \
+            "docker-archive:$ARCHIVE" \
             "docker://$IMAGE:$PG_MAJOR-$ARCH"
           RAW=$(docker buildx imagetools inspect "$IMAGE:$PG_MAJOR-$ARCH" --raw)
           case "$(printf '%s' "$RAW" | tr -d ' \n')" in
