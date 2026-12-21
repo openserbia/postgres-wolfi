@@ -172,6 +172,22 @@ docker exec "$CID" psql -U postgres -v ON_ERROR_STOP=1 -tA \
   -c 'CREATE EXTENSION pgcrypto; CREATE EXTENSION "uuid-ossp"; CREATE EXTENSION pg_trgm; CREATE EXTENSION xml2;' \
   -c "SELECT digest('x', 'sha256') IS NOT NULL, uuid_generate_v4() IS NOT NULL, xmlparse(document '<a/>') IS NOT NULL;" >/dev/null
 
+# ICU collations must keep working after scripts/icu-slim.sh strips non-PG
+# sections (curr/zone/region/lang/unit/rbnf/brkitr/translit/.cnv) from icudt.
+echo "verifying ICU collations survive slimming..."
+icu_ok=$(docker exec "$CID" psql -U postgres -v ON_ERROR_STOP=1 -tA \
+  -c "CREATE DATABASE smoke_icu LOCALE_PROVIDER = 'icu' ICU_LOCALE = 'sr-Latn-RS' TEMPLATE template0;" \
+  -c "SELECT ('č' < 'ć' COLLATE \"sr-Latn-RS-x-icu\") AND ('a' < 'b' COLLATE \"unicode\") AND ('ä' < 'z' COLLATE \"de-DE-x-icu\");" \
+  -c "DROP DATABASE smoke_icu;" | grep -E '^[tf]$' | tail -n 1)
+if [ "$icu_ok" != "t" ]; then echo "FAIL: ICU collation check returned '$icu_ok'"; exit 1; fi
+
+# Guard against slimming regressions (Heimdal Kerberos / ecpg creeping back in).
+echo "verifying purged/replaced packages stay absent..."
+if docker exec "$CID" sh -c '[ -e /usr/bin/ecpg ] || apk info -e heimdal-libs >/dev/null 2>&1 || apk info -e gosu >/dev/null 2>&1'; then
+  echo "FAIL: unexpected purged package present (ecpg, heimdal-libs, or gosu)"
+  exit 1
+fi
+
 # The entrypoint feeds *.sql.xz init scripts through xzcat.
 echo "verifying xzcat (init-script decompression)..."
 out=$(docker exec "$CID" sh -c 'printf "SELECT 1;" | xz | xzcat')

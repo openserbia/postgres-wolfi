@@ -47,24 +47,32 @@ in terms of `${PG_MAJOR}`:
 | `postgresql-${PG_MAJOR}`      | the server (`postgres`, `initdb`)                          |
 | `postgresql-${PG_MAJOR}-client`| client tooling (`psql`, `pg_dump`, …)                     |
 | `postgresql-${PG_MAJOR}-contrib`| bundled extensions (`pg_stat_statements`, `pgcrypto`, `uuid-ossp`, …) so `CREATE EXTENSION` and restores work |
-| `gosu`                        | privilege drop in the entrypoint (no `setuid` shell)       |
+| `cyrus-sasl-mit-libs`         | satisfies `libldap`'s `libsasl2` dep with the MIT `krb5-libs` PostgreSQL already links, avoiding a duplicate Heimdal Kerberos + `readline` + `lmdb` stack |
+| `su-exec`                     | 17 KB C privilege drop in the entrypoint (no `setuid` shell; symlinked at `/usr/bin/gosu` so the vendored entrypoint stays untouched) |
 | `tzdata`                      | time-zone database                                         |
 | `bash`                        | required by the vendored entrypoint script                |
 | `xz`                          | `xzcat` for `*.sql.xz` init scripts (entrypoint contract) |
 
-**No JIT, no LLVM.** `postgresql-${PG_MAJOR}-base` hard-depends on `libLLVM`
-(~160 MB, over half of the unslimmed image) solely for the optional `llvmjit.so`
-JIT provider. The same `RUN` that installs the packages deletes `llvmjit*` and
-the JIT bitcode, then runs `scripts/apk-purge.sh libLLVM`. That helper removes
-the package plus every dependency it alone needed (`libffi`, the older
-`libxml2`): their files and their records in the apk database, so the SBOM and
-Trivy describe exactly what is on disk. It fails the build if any remaining ELF
-then has an unresolved library. With the provider absent, PostgreSQL reports
+**No JIT, no LLVM, slimmed ICU, no build tools.** `postgresql-${PG_MAJOR}-base`
+hard-depends on `libLLVM` (~160 MB, over half of the unslimmed image) solely for
+the optional `llvmjit.so` JIT provider. The same `RUN` that installs the
+packages deletes `llvmjit*`, the JIT bitcode, and `pgxs` (extension build
+headers), then runs `scripts/apk-purge.sh libLLVM ecpg-${PG_MAJOR}`. That helper
+removes those packages plus every dependency they alone needed (`libffi`, the
+older `libxml2`): their files and their records in the apk database, so the SBOM
+and Trivy describe exactly what is on disk. It fails the build if any remaining
+ELF then has an unresolved library. With the provider absent, PostgreSQL reports
 `pg_jit_available() = false` and runs every query interpreted, as with
 `jit = off`. `test/smoke.sh` asserts that, including a query forced through the
-JIT path. A derived image that runs `apk add` will make apk reinstall `libLLVM`
-to satisfy the declared dependency. JIT still stays off, because `llvmjit.so` is
-not restored; run `apk fix postgresql-${PG_MAJOR}-base` to bring it back.
+JIT path. In the same layer, `scripts/icu-slim.sh` uses a temporary virtual
+install of `icu` (`icupkg`) to strip sections PostgreSQL never reads (currency,
+zone, region, language, and unit display names; RBNF; break iterators;
+transliterators; legacy `.cnv` codepages) from Wolfi's ICU data archive while
+keeping all 178 ICU collations intact (~33.6 MB → ~7.7 MB); `test/smoke.sh`
+verifies `unicode`, `sr-Latn-RS-x-icu`, and `de-DE-x-icu` collations. A derived
+image that runs `apk add` will make apk reinstall `libLLVM` to satisfy the
+declared dependency. JIT still stays off, because `llvmjit.so` is not restored;
+run `apk fix postgresql-${PG_MAJOR}-base` to bring it back.
 
 `PG_MAJOR` is also set as a runtime `ENV`, so the vendored entrypoint's
 major-aware logic (data-layout / old-database checks) resolves correctly.
@@ -99,12 +107,13 @@ unprivileged `postgres` user before the database ever runs:
 flowchart TD
   start["container start, root"] --> entry["docker-entrypoint.sh"]
   entry --> own["fix ownership of $PGDATA"]
-  own --> drop["gosu postgres, uid:gid 70:70"]
+  own --> drop["su-exec postgres, uid:gid 70:70"]
   drop --> post["postmaster runs non-root"]
 ```
 
-`gosu` is used instead of a `setuid` helper so there is no privilege-escalation
-surface left in the running container. The postmaster never holds root.
+`su-exec` (symlinked as `/usr/bin/gosu` for the vendored entrypoint) is used
+instead of a `setuid` helper so there is no privilege-escalation surface left in
+the running container. The postmaster never holds root.
 
 **Phase-2 plan:** flip to a fully-rootless image (`USER postgres`, no root phase
 at all). That requires the data volume to arrive already owned by `70:70`, so it
@@ -147,14 +156,16 @@ per-arch images into the public multi-arch list — the rolling `:NN-latest` —
 digest**. So `cosign verify :NN-latest` (which resolves to the index) passes,
 and each arch child is independently signed and SBOM-attested.
 
-Each per-arch push is a **single image manifest**, built with BuildKit's
-default attestations off (`--provenance=false --sbom=false`). Left on, BuildKit
-wraps the image in an index carrying an unsigned provenance blob. The leg then
-signs that wrapper while the list references the inner manifest, so the digest a
-runtime pulls is left unsigned. The push step fails if it ever sees an index
-again, and the `manifest` job finishes by verifying, from the registry, the
-index signature plus a signature and CycloneDX attestation on **every** child
-the list references.
+Each per-arch push is a **single OCI image manifest** with **zstd-19 compressed
+layers**, copied directly from the scanned local image via `skopeo` (`--format
+oci --dest-compress-format zstd --dest-compress-level 19`), built with
+BuildKit's default attestations off (`--provenance=false --sbom=false`). Left
+on, BuildKit wraps the image in an index carrying an unsigned provenance blob.
+The leg then signs that wrapper while the list references the inner manifest, so
+the digest a runtime pulls is left unsigned. The push step fails if it ever sees
+an index again, and the `manifest` job finishes by verifying, from the registry,
+the index signature plus a signature and CycloneDX attestation on **every**
+child the list references.
 
 The job composes the list from the **digests** its build legs recorded this run,
 never from the `:NN-<arch>` tags. Those tags are stable scratch pointers,
@@ -201,7 +212,7 @@ devbox run -- task scan sbom smoke REF=local:19 PG_MAJOR=19
 
 Pinned, so the recipe itself does not drift:
 
-- the `Dockerfile` and `scripts/apk-purge.sh`
+- the `Dockerfile`, `scripts/apk-purge.sh`, and `scripts/icu-slim.sh`
 - `docker-entrypoint.sh`, vendored at the commit recorded in
   `THIRD_PARTY_LICENSES.md`
 - tool versions in `devbox.lock`, and the hadolint binary pinned by sha256 in
@@ -234,8 +245,9 @@ tag with the `cosign verify` command in `README.md`.
   commit SHA with a version comment, so a moved tag can't swap workflow code.
 - **OpenSSF Scorecard** — runs weekly on a **GitHub-hosted `ubuntu-latest`**
   runner (not the self-hosted one) and publishes results; badge in `README.md`.
-- **devbox-pinned tooling** — `go-task`, `trivy`, `syft`, and `cosign` versions
-  are pinned in `devbox.json` / `devbox.lock` for reproducible local and CI runs.
+- **devbox-pinned tooling** — `go-task`, `trivy`, `syft`, `cosign`, `skopeo`,
+  and `shellcheck` versions are pinned in `devbox.json` / `devbox.lock` for
+  reproducible local and CI runs.
 
 ## Tagging strategy
 

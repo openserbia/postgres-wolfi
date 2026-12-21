@@ -97,7 +97,7 @@ mv "$DB.new" "$DB"
 # Fail-closed guard: no surviving ELF may reference a library that is gone.
 # A missing direct dependency makes `ld.so --list` abort with "cannot open shared
 # object file"; a missing transitive one is listed as "not found". Statically
-# linked binaries (gosu) crash it outright, so only those two messages count.
+# linked binaries crash it outright, so only those two messages count.
 ldso=
 for l in /lib/ld-linux-*.so.*; do [ -e "$l" ] && { ldso=$l; break; }; done
 [ -n "$ldso" ] || { echo "apk-purge: no glibc dynamic loader found" >&2; exit 1; }

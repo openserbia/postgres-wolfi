@@ -32,6 +32,20 @@ subsection and, where applicable, in a GitHub Security Advisory (see
 
 ### Changed
 
+- Slimmed image size (~45 MiB → ~27 MiB compressed on GHCR, ~122 MB → ~88 MB
+  uncompressed) with zero PostgreSQL feature loss:
+  - Installed `cyrus-sasl-mit-libs` instead of `cyrus-sasl-heimdal-libs`,
+    eliminating the duplicate Heimdal Kerberos stack (`heimdal-libs`,
+    `readline`, `lmdb`).
+  - Replaced `gosu` (1.9 MB Go binary) with `su-exec` (17 KB C binary,
+    symlinked to `/usr/bin/gosu` so the vendored entrypoint stays untouched).
+  - Purged build-time `ecpg-${PG_MAJOR}` and `pgxs`.
+  - Stripped non-PostgreSQL sections (currency/zone/region/lang/unit/rbnf/
+    brkitr/translit/legacy `.cnv`) from Wolfi's ICU data archive via
+    `scripts/icu-slim.sh` while keeping all 178 ICU collations intact
+    (`~33.6 MB → ~7.7 MB`), guarded by ICU collation checks in `test/smoke.sh`.
+  - Switched per-arch GHCR pushes to OCI `zstd` layer compression (level 19)
+    via `skopeo` (pinned in `devbox.json`).
 - Default `PG_MAJOR` in `Dockerfile` and `Taskfile.yml` is now `19` (was `18`).
 - A push to `main` no longer releases. The build workflow still builds, scans
   and smoke-tests every leg on push, but it pushes, signs and publishes

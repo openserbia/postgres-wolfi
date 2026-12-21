@@ -40,7 +40,7 @@ concurrency:
 env:
   IMAGE: ghcr.io/openserbia/postgres-wolfi
 
-# Tooling (trivy, syft, cosign, go-task) comes from the repo's devbox.json via
+# Tooling (trivy, syft, cosign, skopeo, go-task) comes from the repo's devbox.json via
 # `devbox run` on the self-hosted runners — NOT from marketplace tool-wrapper
 # actions. trivy-action was dropped because it internally pins
 # aquasecurity/setup-trivy by a tag we don't control, which broke when upstream
@@ -181,6 +181,12 @@ jobs:
           path: sbom.cdx.json
           retention-days: 1
 
+      # Push the exact locally-built, locally-scanned image as a single OCI image
+      # manifest with zstd-19 compressed layers via devbox skopeo (cuts pull size
+      # ~25% vs gzip with no rebuild). --insecure-policy avoids needing a host
+      # /etc/containers/policy.json on self-hosted runners (source is the local
+      # docker-daemon image we just built and scanned).
+      #
       # Read the digest back from the REGISTRY (not from local `docker inspect
       # .RepoDigests`, which is a local-daemon cache that can hold entries from
       # earlier pushes). This is the authoritative identity of what we just
@@ -191,11 +197,18 @@ jobs:
       # is not used: newer buildx ignores that template for a plain image manifest
       # and prints the human summary instead. The media-type check fails the leg
       # if the push is ever an index again (see the Build step).
-      - name: Push (per-arch tag)
+      - name: Push (per-arch tag, OCI zstd)
         id: push
         if: github.event_name != 'push'
         run: |
-          docker push "$IMAGE:$PG_MAJOR-$ARCH"
+          devbox run -- skopeo --insecure-policy copy \
+            --dest-authfile "$HOME/.docker/config.json" \
+            --format oci \
+            --dest-compress-format zstd \
+            --dest-compress-level 19 \
+            --dest-force-compress-format \
+            "docker-daemon:$IMAGE:$PG_MAJOR-$ARCH" \
+            "docker://$IMAGE:$PG_MAJOR-$ARCH"
           RAW=$(docker buildx imagetools inspect "$IMAGE:$PG_MAJOR-$ARCH" --raw)
           case "$(printf '%s' "$RAW" | tr -d ' \n')" in
             *'"mediaType":"application/vnd.oci.image.index.v1+json"'*|*'"mediaType":"application/vnd.docker.distribution.manifest.list.v2+json"'*)

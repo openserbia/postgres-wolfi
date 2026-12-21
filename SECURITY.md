@@ -28,7 +28,7 @@ Please include:
 This project's own artifacts: the `Dockerfile`, build/release CI, the image
 assembly (user/permission model, packages selected), and the signing/SBOM
 pipeline. Vulnerabilities in **upstream** components (PostgreSQL, Wolfi packages,
-`gosu`) should be reported to those projects; we will pull their fixes in the
+`su-exec`) should be reported to those projects; we will pull their fixes in the
 next weekly rebuild and, for CRITICALs, out of band.
 
 ## Response process
@@ -56,7 +56,7 @@ next weekly rebuild and, for CRITICALs, out of band.
   see the README for the `cosign verify` command. This counters tampering and
   man-in-the-middle on the delivery path (images are pulled from GHCR over TLS).
 - The postmaster runs **non-root** as `postgres` (uid:gid `70:70`); the
-  entrypoint drops privileges with `gosu`.
+  entrypoint drops privileges with `su-exec` (symlinked as `gosu`).
 
 **You cannot expect:**
 

@@ -34,7 +34,7 @@ Tooling is pinned with [devbox](https://www.jetify.com/devbox) and orchestrated
 with [Taskfile](https://taskfile.dev):
 
 ```bash
-devbox shell        # go-task, trivy, syft, cosign, shellcheck at pinned versions
+devbox shell        # go-task, trivy, syft, cosign, skopeo, shellcheck at pinned versions
 task lint           # shellcheck, Trivy gate fixtures, hadolint
 task build          # build :19-latest (default; PG_MAJOR=NN to switch)
 task scan           # Trivy: fail on CRITICAL or a non-Wolfi report, print HIGH

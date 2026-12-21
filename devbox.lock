@@ -185,6 +185,59 @@
         }
       }
     },
+    "skopeo@1.25.2": {
+      "last_modified": "2026-12-17T07:46:21Z",
+      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575#skopeo",
+      "source": "devbox-search",
+      "version": "1.25.2",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/m7clp92jqpyqchaqb3zv7g7xjrx0w4vs-skopeo-1.25.2",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/l14sd153q4ivkz2m504bjffq91ny03ah-skopeo-1.25.2-man",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/m7clp92jqpyqchaqb3zv7g7xjrx0w4vs-skopeo-1.25.2"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/8659kmwbzv47lsdji5dkd07y92y5ik3i-skopeo-1.25.2",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/31qp63rbk52wp6v9s1fdbh83rvzdpn1d-skopeo-1.25.2-man",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/8659kmwbzv47lsdji5dkd07y92y5ik3i-skopeo-1.25.2"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/ssr654vg7phzl60mp5g6a7qjh64p623n-skopeo-1.25.2",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/dkicvsgnwbsgzq3i74bla08jlf0b0znb-skopeo-1.25.2-man",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/ssr654vg7phzl60mp5g6a7qjh64p623n-skopeo-1.25.2"
+        }
+      }
+    },
     "syft@1.54.0": {
       "last_modified": "2026-10-02T22:55:44Z",
       "resolved": "github:NixOS/nixpkgs/55ba7f49ef2962b42cbd126522b7df5f95037679#syft",

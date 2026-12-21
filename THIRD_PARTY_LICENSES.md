@@ -17,9 +17,9 @@ Source: https://github.com/docker-library/postgres
 Pinned commit: 4f9ced003ba58a854656ba150d146243d27ae3ac
 The full MIT text is reproduced in this repo's `LICENSE` (identical terms).
 
-## gosu — Apache License 2.0
-Copyright Tianon Gravi <tianon@debian.org>
-https://github.com/tianon/gosu/blob/master/LICENSE
+## su-exec — MIT
+Copyright (c) 2015 Natanael Copa <ncopa@alpinelinux.org>
+https://github.com/ncopa/su-exec/blob/master/LICENSE
 
 ## Wolfi / wolfi-base — Apache License 2.0 (build definitions)
 https://github.com/wolfi-dev/os/blob/main/LICENSE

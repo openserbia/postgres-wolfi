@@ -34,7 +34,7 @@ who decides or how decisions are made, it ties back to `GOVERNANCE.md`.
 ## Near-term (next up)
 
 - **Phase-2 fully-rootless image.** Move to `USER postgres` and drop the
-  root-start → `gosu`-drop step where feasible, so the container never starts as
+  root-start → `su-exec`-drop step where feasible, so the container never starts as
   root. This depends on a clean `$PGDATA` ownership story (uid:gid `70:70`) and
   may require operators to own the data volume up front; the trade-offs and the
   before/after privilege model belong in `docs/ARCHITECTURE.md`. Until this

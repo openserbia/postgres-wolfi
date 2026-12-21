@@ -3,8 +3,9 @@
 # postgres-wolfi — PostgreSQL (major via PG_MAJOR build arg; 18/19) on
 # Chainguard Wolfi (glibc, perl-free, daily-patched).
 # Layer-1 non-root: the entrypoint starts as root, fixes PGDATA ownership, then
-# gosu-drops to the postgres user (70:70) to run the postmaster. Fully-rootless
-# (USER postgres) is a planned Phase-2 flip — see README.
+# drops to the postgres user (70:70) via su-exec (symlinked as gosu for the
+# vendored entrypoint) to run the postmaster. Fully-rootless (USER postgres) is
+# a planned Phase-2 flip — see README.
 # :latest is deliberate — wolfi-base is daily-patched; pinning would freeze out those patches.
 # hadolint ignore=DL3007
 FROM cgr.dev/chainguard/wolfi-base:latest
@@ -16,7 +17,11 @@ FROM cgr.dev/chainguard/wolfi-base:latest
 ARG PG_MAJOR=19
 
 # Wolfi packages: glibc, NO perl (the source of the Debian CRITs we're escaping).
-# gosu ships in wolfi-base's repos; postgres/initdb land on /usr/bin.
+# su-exec (17 KB C binary, MIT) replaces gosu (1.9 MB Go binary) via a /usr/bin/gosu
+# symlink so the vendored docker-entrypoint.sh stays untouched.
+# cyrus-sasl-mit-libs satisfies libldap's libsasl2 dep using the MIT krb5 libs
+# PostgreSQL already links, avoiding a duplicate Heimdal Kerberos + readline +
+# lmdb stack.
 # -contrib supplies the extensions the databases use (pg_stat_statements,
 # pgcrypto, uuid-ossp, + citext/hstore/pg_trgm/... headroom) — without it a
 # restore dies on the first CREATE EXTENSION.
@@ -24,20 +29,38 @@ ARG PG_MAJOR=19
 # uses for *.sql.xz init scripts; it otherwise arrives only as an LLVM dependency
 # and would be pruned with it below.
 #
-# JIT is dropped. postgresql-NN-base hard-depends on libLLVM (~160 MB, over half
-# the image) solely for the optional llvmjit.so provider. With llvmjit.so absent,
-# PostgreSQL disables JIT on its own (pg_jit_available() = false) and every query
-# runs interpreted, as with jit=off. So: delete the provider and its bitcode, then
-# purge libLLVM and whatever only it needed, files AND apk-database records
-# (scripts/apk-purge.sh), so the SBOM and Trivy describe what is really on disk.
-# Done in this same RUN, so the LLVM bytes never land in any layer.
+# Size slimming (all in this single RUN so removed bytes never land in a layer):
+#   1. JIT is dropped. postgresql-NN-base hard-depends on libLLVM (~160 MB) solely
+#      for the optional llvmjit.so provider. With llvmjit.so absent, PostgreSQL
+#      disables JIT on its own (pg_jit_available() = false) and runs interpreted.
+#   2. ecpg-NN (embedded SQL C precompiler) and pgxs (extension build system) are
+#      build-time tools unused at runtime.
+#   3. scripts/apk-purge.sh removes libLLVM, ecpg-NN, and everything only they
+#      needed from disk AND the apk DB, then verifies every surviving ELF links.
+#   4. scripts/icu-slim.sh strips non-PostgreSQL sections (currency/zone/region/
+#      unit/rbnf/brkitr/translit/legacy .cnv) from Wolfi's ICU data archive while
+#      keeping all 178 ICU collations intact (~33.6 MB -> ~7.7 MB), using a
+#      virtual .icu-tools install of `icu` removed in the same layer.
 # DL3018 (pin apk versions) suppressed: the package set is parameterized by PG_MAJOR and Wolfi's
 # rolling repo IS the patch-delivery channel — pinning versions would freeze out security updates.
 # hadolint ignore=DL3018
 RUN --mount=type=bind,source=scripts/apk-purge.sh,target=/tmp/apk-purge.sh \
-    apk add --no-cache postgresql-${PG_MAJOR} postgresql-${PG_MAJOR}-client postgresql-${PG_MAJOR}-contrib gosu tzdata bash xz \
- && rm -rf /usr/lib/postgresql${PG_MAJOR}/llvmjit* /usr/lib/postgresql${PG_MAJOR}/bitcode \
- && sh /tmp/apk-purge.sh libLLVM \
+    --mount=type=bind,source=scripts/icu-slim.sh,target=/tmp/icu-slim.sh \
+    apk add --no-cache \
+      postgresql-${PG_MAJOR} \
+      postgresql-${PG_MAJOR}-client \
+      postgresql-${PG_MAJOR}-contrib \
+      cyrus-sasl-mit-libs \
+      su-exec \
+      tzdata \
+      bash \
+      xz \
+ && apk add --no-cache --virtual .icu-tools icu \
+ && sh /tmp/icu-slim.sh \
+ && apk del --no-cache .icu-tools \
+ && rm -rf /usr/lib/postgresql${PG_MAJOR}/llvmjit* /usr/lib/postgresql${PG_MAJOR}/bitcode /usr/lib/postgresql${PG_MAJOR}/pgxs \
+ && sh /tmp/apk-purge.sh libLLVM ecpg-${PG_MAJOR} \
+ && ln -s su-exec /usr/bin/gosu \
  && find /usr/lib -maxdepth 1 -type d -name 'llvm-*' -empty -delete
 
 # Wolfi's postgresql-${PG_MAJOR} apk does NOT create a postgres user. Create it with the

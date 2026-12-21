@@ -131,7 +131,7 @@ assembly, CI, packaging):
 
 CRITICAL fixes are handled **out of the weekly cadence** (trigger a manual
 dispatch). Vulnerabilities in *upstream* components (PostgreSQL, Wolfi packages,
-`gosu`) are not separately advised by this project — they are pulled in on the
+`su-exec`) are not separately advised by this project — they are pulled in on the
 next rebuild — but a marked release may still note that a rebuild cleared a
 specific upstream CVE.
 

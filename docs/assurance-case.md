@@ -28,10 +28,12 @@ states plainly where it does not.
 
 **Argument.** The image starts from `cgr.dev/chainguard/wolfi-base` and installs
 a deliberately small package set — `postgresql-${PG_MAJOR}` (the major is a build
-arg; CI builds 18/19), its `-client` and `-contrib`, plus `gosu`, `tzdata`,
+arg; CI builds 18/19), its `-client` and `-contrib`, `cyrus-sasl-mit-libs`
+(avoiding a duplicate Heimdal Kerberos stack), plus `su-exec`, `tzdata`,
 `bash` and `xz`. LLVM (pulled in only for the optional JIT provider, over half
-the original image) is purged in the same layer, files and package records
-alike, so it is neither shipped nor listed. Critically there is **no `perl`**:
+the original image) and `ecpg-${PG_MAJOR}` are purged in the same layer, files
+and package records alike, so they are neither shipped nor listed. Critically
+there is **no `perl`**:
 `perl` is the source of the unfixable Debian CRITICALs in `postgres:18`, and it
 is simply not present here. Fewer packages means fewer executables, fewer
 libraries, and a smaller CVE-bearing surface than the Debian-based official
@@ -138,9 +140,10 @@ TLS). Anyone can verify before running.
 
 **Argument.** The postmaster does not run as root. The image creates a dedicated
 `postgres` user/group at `uid:gid 70:70`; the (vendored) entrypoint starts as
-root only to fix `$PGDATA` ownership, then `gosu`-drops to `postgres` for the
-long-running process. This is not merely intended — the smoke test asserts it on
-the running container by failing if *any* process runs as uid 0.
+root only to fix `$PGDATA` ownership, then drops to `postgres` via `su-exec`
+(symlinked as `gosu`) for the long-running process. This is not merely intended
+— the smoke test asserts it on the running container by failing if *any* process
+runs as uid 0.
 
 **Evidence.**
 - [`Dockerfile`](../Dockerfile) — `addgroup -g 70` / `adduser -u 70` create the
@@ -154,10 +157,10 @@ the running container by failing if *any* process runs as uid 0.
 **Argument.** The pipeline that produces these artifacts is itself constrained.
 Every third-party GitHub Action is **SHA-pinned** with a version comment (not a
 moveable tag), so a compromised or retagged upstream action cannot silently
-enter the build. CI tooling (`trivy`, `syft`, `cosign`, `go-task`) is pinned via
-`devbox` and a committed lockfile, and is run as the project's own CLIs rather
-than via marketplace tool-wrapper actions. OpenSSF Scorecard runs weekly on a
-GitHub-hosted runner and publishes results for outside review.
+enter the build. CI tooling (`trivy`, `syft`, `cosign`, `skopeo`, `go-task`) is
+pinned via `devbox` and a committed lockfile, and is run as the project's own
+CLIs rather than via marketplace tool-wrapper actions. OpenSSF Scorecard runs
+weekly on a GitHub-hosted runner and publishes results for outside review.
 
 **Evidence.**
 - [`.github/workflows/build.yml`](../.github/workflows/build.yml) and
@@ -192,9 +195,9 @@ Stated plainly, so the top claim is not over-read:
   fix `$PGDATA` ownership before dropping to `postgres` (sub-claim 6). The
   fully-rootless `USER postgres` variant is planned but not yet delivered, so the
   brief root window at startup remains in scope.
-- **Upstream trust is inherited.** Wolfi packages, PostgreSQL itself, and `gosu`
-  are trusted as upstreams; this project re-ships their fixes on the weekly
-  cadence but does not independently audit their source. Report upstream
+- **Upstream trust is inherited.** Wolfi packages, PostgreSQL itself, and
+  `su-exec` are trusted as upstreams; this project re-ships their fixes on the
+  weekly cadence but does not independently audit their source. Report upstream
   vulnerabilities to those projects (see [`SECURITY.md`](../SECURITY.md)).
 
 ## See also

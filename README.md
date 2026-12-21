@@ -60,10 +60,10 @@ each architecture built and smoke-tested natively; `docker pull` resolves to you
 platform automatically.
 
 The size badges are the compressed `linux/amd64` image on that tag. The number
-is the sum of the layer blobs in the published manifest, which is what
-`docker pull` transfers on amd64. `linux/arm64` is slightly smaller.
-`docker images` prints the uncompressed size, which is larger. The badge
-follows the tag and changes when the weekly rebuild does.
+is the sum of the zstd-compressed OCI layer blobs in the published manifest,
+which is what `docker pull` transfers on amd64. `linux/arm64` is slightly
+smaller. `docker images` prints the uncompressed size, which is larger. The
+badge follows the tag and changes when the weekly rebuild does.
 
 The [package-count charts](https://github.com/openserbia/postgres-wolfi/blob/metrics/README.md)
 track Wolfi `pkg:apk` components for each published rebuild. One amd64 chart
@@ -78,7 +78,8 @@ docker pull ghcr.io/openserbia/postgres-wolfi:19-latest
 
 - **PostgreSQL 18.x / 19.x** (whichever tag line you pull), postmaster runs
   **non-root** as user `postgres` (**uid:gid `70:70`**).
-  The entrypoint starts as root, fixes `$PGDATA` ownership, then `gosu`-drops to `postgres`.
+  The entrypoint starts as root, fixes `$PGDATA` ownership, then drops to
+  `postgres` via `su-exec` (symlinked as `gosu` for the vendored entrypoint).
 - Drop-in env contract with the official image (`POSTGRES_PASSWORD`, `POSTGRES_USER`,
   `POSTGRES_DB`, `PGDATA`, `/docker-entrypoint-initdb.d`) — the entrypoint is vendored
   from docker-library/postgres.
